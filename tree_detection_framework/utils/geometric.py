@@ -149,6 +149,10 @@ def ellipse_mask(
     return mask.astype(bool)
 
 
+# Fraction of the polygon size used to perturb Voronoi input vertices when the tessellation fails
+VORONOI_NUDGE_FRACTION = 1e-6
+
+
 def ordered_voronoi(points, tolerance: float = 1e-6):
     """
     The shapely version we are using does not order the voronoi polygons in the same way as the
@@ -257,11 +261,27 @@ def split_overlapping_region(
     # Compute the voronoi tesselation with the polygons ordered consistently with the input verts
     try:
         voronoi = ordered_voronoi(all_verts)
-    except shapely.errors.GEOSException as e:
-        warnings.warn(
-            f"Voronoi tessellation failed ({e}); returning original polygons unchanged.",
+    except (shapely.errors.GEOSException, ValueError):
+        # The boundary vertices are evenly spaced along straight, often parallel, edges, so many
+        # sets of four are cocircular. This degenerate input can make GEOS return a corrupted
+        # tessellation (missing, self-intersecting, or overlapping cells), which surfaces as either
+        # a GEOSException or a point contained in multiple cells. Retry with the vertices nudged by
+        # a tiny, deterministic amount to break the degeneracy. The nudge is a millionth of the
+        # polygon size (sub-millimeter for tiles hundreds of meters across), so the resulting split
+        # is unchanged for practical purposes. It is only applied on failure so that inputs which
+        # already work produce identical results.
+        nudge = max(p1_size, p2_size) * VORONOI_NUDGE_FRACTION
+        rng = np.random.default_rng(0)
+        nudged_coords = shapely.get_coordinates(all_verts) + rng.uniform(
+            -nudge, nudge, size=(len(all_verts.geoms), 2)
         )
-        return (poly1, poly2)
+        try:
+            voronoi = ordered_voronoi(shapely.MultiPoint(nudged_coords))
+        except (shapely.errors.GEOSException, ValueError) as e:
+            warnings.warn(
+                f"Voronoi tessellation failed ({e}); returning original polygons unchanged.",
+            )
+            return (poly1, poly2)
 
     voronoi_gdf = gpd.GeoDataFrame(data={"IDs": vert_IDs}, geometry=list(voronoi.geoms))
 
