@@ -11,6 +11,7 @@ from geopandas import GeoDataFrame
 from PIL import Image
 from polygone_nms import nms
 from rasterio.mask import mask
+from scipy.spatial import cKDTree
 from shapely import box
 from shapely.geometry import MultiPolygon, Polygon, mapping
 from shapely.ops import unary_union
@@ -20,7 +21,6 @@ from tree_detection_framework.detection.region_detections import (
     RegionDetections,
     RegionDetectionsSet,
 )
-from tree_detection_framework.utils.geometric import make_polygon_set_nonoverlapping
 from tree_detection_framework.utils.raster import get_valid_raster_region
 
 
@@ -495,56 +495,44 @@ def remove_out_of_bounds_detections(
 
 def remove_detections_from_tile_overlap(
     detections: RegionDetectionsSet,
-    retain_method: str = "within",
 ) -> RegionDetectionsSet:
-    """Remove detections in overlapping regions of tiles by defining a central "core" area of each
-    tile which is farthest from the boundary and keeping detections within that region.
+    """Remove duplicate detections in overlapping regions of tiles by keeping each detection only if
+    it came from the tile with the nearest center. On a regular grid, this splits each overlap down
+    the middle, so detections are kept from the tile where they are farthest from the boundary.
+
+    This assumes that all tiles are the same size and come from one regular grid. If the tiles come
+    from multiple rasters which overlap or are less than one tile width apart, a few detections may
+    be lost because the nearest tile may not contain them.
 
     Args:
         detections (RegionDetectionsSet):
-            The detections to suppress
-        retain_method (str, optional):
-            How to deal with edge detections. "within" keeps detections that are fully within the
-            interior region, "intersects" keeps any that touch the interior region, and "clip" clips
-            detections on the boundary so only the portion within the interior is retained. Defaults
-            to "within".
+            The detections to suppress. Non-point detections are assigned based on their centroid.
 
     Returns:
         RegionDetectionsSet: Updated detections
     """
+    # Get the (minx, miny, maxx, maxy) bounds of each tile
+    tile_bounds = detections.get_bounds(union_bounds=False).bounds.to_numpy()
+    tile_centers = cKDTree((tile_bounds[:, :2] + tile_bounds[:, 2:]) / 2)
+
+    # Detections can be exactly halfway between tiles, since they're located on the pixel grid. Each
+    # tile's version of the same detection can also differ slightly due to numerical precision. Shift
+    # the locations by a tiny amount (4mm for a 400m tile) when computing the nearest tile, so the
+    # tiles always agree about which one of them should keep the detection.
+    shift = 1e-5 * (tile_bounds[0, 2] - tile_bounds[0, 0])
+
     updated_rd_list = []
-    # Get the bounds of each tile
-    detection_bounds = detections.get_bounds(union_bounds=False).tolist()
-    # Find the core nonoverlapping region of each tile
-    core_detection_bounds = make_polygon_set_nonoverlapping(detection_bounds)
+    for tile_index, rd in enumerate(detections.region_detections):
 
-    for rd, core_bounds in zip(detections.region_detections, core_detection_bounds):
+        def keep_nearest_to_tile(detections_gdf: gpd.GeoDataFrame):
+            centroids = detections_gdf.centroid
+            locations = np.column_stack([centroids.x, centroids.y]) + shift
+            _, nearest_tile_indices = tile_centers.query(locations)
+            return detections_gdf[nearest_tile_indices == tile_index]
 
-        def update_detections(detections: gpd.GeoDataFrame):
-            if retain_method == "within":
-                # Keep detections that are fully within the interior region
-                updated_detections = detections[detections.within(core_bounds)]
-            elif retain_method == "intersects":
-                # Keep detections that intersect the interior region
-                updated_detections = detections[detections.intersects(core_bounds)]
-            elif retain_method == "clip":
-                # Clip detections to the interior region, entirely dropping empty geometries
-                updated_detections = detections.clip(core_bounds)
-            else:
-                raise ValueError(
-                    f"retain_method was {retain_method}, but should be 'within', 'intersects', or 'clip'"
-                )
+        updated_rd_list.append(rd.apply_function_to_detections(keep_nearest_to_tile))
 
-            return updated_detections
-
-        # Apply the function to the detections DataFrame to suppress detections in the edge region
-        updated_rd = rd.apply_function_to_detections(update_detections)
-        # Record the result
-        updated_rd_list.append(updated_rd)
-
-    # Create a new RDS
-    updated_rds = RegionDetectionsSet(updated_rd_list)
-    return updated_rds
+    return RegionDetectionsSet(updated_rd_list)
 
 
 def remove_maskfile_detections(
