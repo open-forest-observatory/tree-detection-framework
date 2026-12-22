@@ -3,7 +3,7 @@ import logging
 import random
 import tempfile
 from pathlib import Path
-from typing import List, Optional, Union
+from typing import Iterator, List, Optional, Union
 
 import matplotlib.pyplot as plt
 import pyproj
@@ -54,6 +54,7 @@ class UnboundedGridGeoSampler(GridGeoSampler):
         roi: BoundingBox | None = None,
         units: Units = Units.PIXELS,
         include_smaller_tiles: bool = True,
+        intersecting_dataset: GeoDataset | None = None,
     ) -> None:
         """Initialize a new Sampler instance.
 
@@ -76,6 +77,9 @@ class UnboundedGridGeoSampler(GridGeoSampler):
             units: defines if ``size`` and ``stride`` are in pixel or CRS units
             allow_smaller_tiles: If True, includes all tiles regardless of size.
                 If False, behaves like GridGeoSampler. Defaults to True.
+            intersecting_dataset: If provided, tiles which do not intersect the extent of any file
+                in this dataset are skipped. The placement of the tiles is still determined only by
+                `dataset`. Defaults to None.
         """
         GeoSampler.__init__(self, dataset, roi)
         self.size = _to_tuple(size)
@@ -99,11 +103,19 @@ class UnboundedGridGeoSampler(GridGeoSampler):
                 ):
                     self.hits.append(hit)
 
-        self.length = 0
-        for hit in self.hits:
-            bounds = BoundingBox(*hit.bounds)
-            rows, cols = tile_to_chips(bounds, self.size, self.stride)
-            self.length += rows * cols
+        self.intersecting_dataset = intersecting_dataset
+
+        # Count the tiles, accounting for any which are skipped
+        self.length = sum(1 for _ in self)
+
+    def __iter__(self) -> Iterator[BoundingBox]:
+        """Yield the bounds of each tile, skipping any outside of the `intersecting_dataset`"""
+        for tile_bounds in super().__iter__():
+            if (
+                self.intersecting_dataset is None
+                or self.intersecting_dataset.index.count(tuple(tile_bounds)) > 0
+            ):
+                yield tile_bounds
 
 
 def create_spatial_split(
@@ -320,9 +332,17 @@ def create_intersection_dataloader(
         vector_data, raster_data
     )  # Switched raster and vector temporarily for Emerald Point CHM
 
-    # Create a sampler to generate contiguous tiles of the input dataset
+    # Create a sampler to generate contiguous tiles of the raster. The tiles are placed based on the
+    # extent of the raster, rather than the intersection with the vector data. Otherwise, the tiles
+    # would start at an arbitrary offset from the pixel grid, causing the raster to be resampled and
+    # misaligned with the vector data. This must follow the creation of the intersection dataset,
+    # since that updates the CRS and resolution of the raster dataset to match the vector dataset.
     sampler = UnboundedGridGeoSampler(
-        intersection_data, size=chip_size, stride=chip_stride, units=units
+        raster_data,
+        size=chip_size,
+        stride=chip_stride,
+        units=units,
+        intersecting_dataset=vector_data,
     )
     dataloader = DataLoader(
         intersection_data, sampler=sampler, collate_fn=stack_samples

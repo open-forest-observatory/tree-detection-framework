@@ -525,7 +525,8 @@ class GeometricTreeTopDetector(Detector):
 
         Returns:
             tuple[List[Point], List[float]] containing:
-                all_treetop_pixel_coords (List[Point]): Detected treetop coordinates in pixel units.
+                all_treetop_pixel_coords (List[Point]): Detected treetop coordinates in pixel units,
+                    located at the center of the corresponding pixel.
                 all_treetop_heights (List[float]): Treetop heights corresponding to the coordinates.
         """
         all_treetop_pixel_coords = []
@@ -624,7 +625,9 @@ class GeometricTreeTopDetector(Detector):
                 unsmoothed_height = unsmoothed_image[i, j]
                 # Ensure that the unsmoothed height is also above the minimum
                 if unsmoothed_height > self.min_ht:
-                    all_treetop_pixel_coords.append(Point(j, i))
+                    # Pixel (i, j) spans from (j, i) to (j + 1, i + 1) in the pixel coordinate system,
+                    # so add half a pixel to place the point at the center rather than the corner
+                    all_treetop_pixel_coords.append(Point(j + 0.5, i + 0.5))
                     # The height is computed using the un-smoothed CHM since the smoothing will
                     # underestimate the true height.
                     all_treetop_heights.append(unsmoothed_height)
