@@ -5,7 +5,7 @@ import geopandas as gpd
 import numpy as np
 import pytest
 from PIL import Image
-from shapely.geometry import box
+from shapely.geometry import Point, box
 
 from tree_detection_framework.constants import PATH_TYPE
 from tree_detection_framework.detection.region_detections import (
@@ -383,3 +383,95 @@ class TestRemoveDetectionsFromTileOverlap:
         )
         updated = remove_detections_from_tile_overlap(detections)
         assert [len(rd.detections) for rd in updated.region_detections] == [1, 0]
+
+    @staticmethod
+    def make_detections_from_points(points, tiles) -> RegionDetectionsSet:
+        """
+        Simulate each point being detected by every tile (minx, miny, maxx, maxy) containing it.
+        Points on the left and top edges are included since they're the corners of pixels in the
+        tile, but ones on the right and bottom edges belong to pixels outside of it.
+        """
+        region_detections = []
+        for minx, miny, maxx, maxy in tiles:
+            IDs = [
+                i
+                for i, (x, y) in enumerate(points)
+                if minx <= x < maxx and miny < y <= maxy
+            ]
+            region_detections.append(
+                RegionDetections(
+                    detection_geometries=[Point(points[i]) for i in IDs],
+                    data={"ID": IDs},
+                    CRS="EPSG:32610",
+                    geospatial_prediction_bounds=box(minx, miny, maxx, maxy),
+                )
+            )
+        return RegionDetectionsSet(region_detections)
+
+    # Detections are located at the corners or centers of pixels
+    @pytest.mark.parametrize("pixel_offset", [0, 0.5])
+    @pytest.mark.parametrize(
+        "tiles",
+        [
+            # A large tile next to a small one
+            [(0, 0, 100, 100), (95, 0, 105, 10)],
+            # A small tile within a large one
+            [(0, 0, 100, 100), (20, 20, 30, 30)],
+            # Separate grids which are misaligned and overlap
+            [(0, 0, 40, 40), (30, 0, 70, 40), (13, 27, 53, 67), (43, 27, 83, 67)],
+            # Separate grids which are less than one tile apart
+            [(0, 0, 40, 40), (30, 0, 70, 40), (17, 45, 57, 85), (47, 45, 87, 85)],
+        ],
+    )
+    def test_irregular_tiles(self, tiles, pixel_offset):
+        points = [
+            (x + pixel_offset, y - pixel_offset)
+            for x in range(0, 105)
+            for y in range(1, 101)
+            if any(t[0] <= x < t[2] and t[1] < y <= t[3] for t in tiles)
+        ]
+        detections = self.make_detections_from_points(points, tiles)
+        updated = remove_detections_from_tile_overlap(detections)
+        kept_IDs = updated.get_data_frame(merge=True)["ID"].to_numpy()
+        np.testing.assert_array_equal(np.sort(kept_IDs), np.arange(len(points)))
+
+    def test_missing_geometries_dropped(self):
+        detections = RegionDetectionsSet(
+            [
+                RegionDetections(
+                    detection_geometries=[Point(5, 5), None, Point()],
+                    data={"ID": [0, 1, 2]},
+                    CRS="EPSG:32610",
+                    geospatial_prediction_bounds=box(0, 0, 10, 10),
+                )
+            ]
+        )
+        updated = remove_detections_from_tile_overlap(detections)
+        assert updated.region_detections[0].detections["ID"].tolist() == [0]
+
+    def test_polygons_raise_error(self):
+        detections = RegionDetectionsSet(
+            [make_detections([(1, 1, 2, 2)], return_gdf=False)]
+        )
+        with pytest.raises(ValueError, match="Only point detections"):
+            remove_detections_from_tile_overlap(detections)
+
+    # Include the case where no tile has bounds
+    @pytest.mark.parametrize("n_valid", [0, 2])
+    @pytest.mark.parametrize("missing_first", [True, False])
+    def test_tile_without_bounds(self, n_valid, missing_first):
+        # Bounds can't be inferred when there are no detections
+        missing = RegionDetections(detection_geometries=[], CRS="EPSG:32610")
+        points = [(5, 5), (8.5, 5), (9.5, 5), (15, 5)]
+        tiles = [(0, 0, 10, 10), (8, 0, 18, 10)][:n_valid]
+        valid = self.make_detections_from_points(points, tiles).region_detections
+        all_rds = [missing] + valid if missing_first else valid + [missing]
+
+        updated = remove_detections_from_tile_overlap(RegionDetectionsSet(all_rds))
+        kept_IDs = [
+            ID
+            for rd in updated.region_detections
+            if len(rd.detections) > 0
+            for ID in rd.detections["ID"]
+        ]
+        assert kept_IDs == ([0, 1, 2, 3] if n_valid else [])

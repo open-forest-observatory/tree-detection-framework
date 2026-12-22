@@ -11,7 +11,7 @@ from geopandas import GeoDataFrame
 from PIL import Image
 from polygone_nms import nms
 from rasterio.mask import mask
-from scipy.spatial import cKDTree
+from scipy.spatial.distance import cdist
 from shapely import box
 from shapely.geometry import MultiPolygon, Polygon, mapping
 from shapely.ops import unary_union
@@ -496,38 +496,68 @@ def remove_out_of_bounds_detections(
 def remove_detections_from_tile_overlap(
     detections: RegionDetectionsSet,
 ) -> RegionDetectionsSet:
-    """Remove duplicate detections in overlapping regions of tiles by keeping each detection only if
-    it came from the tile with the nearest center. On a regular grid, this splits each overlap down
-    the middle, so detections are kept from the tile where they are farthest from the boundary.
+    """Remove duplicate point detections in overlapping regions of tiles by keeping each detection
+    only if it came from the nearest tile (by distance to the tile's center) that contains it. On a
+    regular grid, this splits each overlap down the middle, so detections are kept from the tile
+    where they are farthest from the boundary.
 
-    This assumes that all tiles are the same size and come from one regular grid. If the tiles come
-    from multiple rasters which overlap or are less than one tile width apart, a few detections may
-    be lost because the nearest tile may not contain them.
+    This assumes that overlapping tiles detect the same points. If their pixels aren't aligned, the
+    locations may differ between tiles, so a few detections next to a seam may be lost or duplicated.
 
     Args:
         detections (RegionDetectionsSet):
-            The detections to suppress. Non-point detections are assigned based on their centroid.
+            The point detections to suppress. Any with missing or empty geometries are dropped.
+
+    Raises:
+        ValueError: If any detections are not points. Each tile can produce a different version of
+            the same polygon, so use `suppress_tile_boundary_with_NMS` for these instead.
 
     Returns:
         RegionDetectionsSet: Updated detections
     """
-    # Get the (minx, miny, maxx, maxy) bounds of each tile
-    tile_bounds = detections.get_bounds(union_bounds=False).bounds.to_numpy()
-    tile_centers = cKDTree((tile_bounds[:, :2] + tile_bounds[:, 2:]) / 2)
+    # Get the (minx, miny, maxx, maxy) bounds of each tile. These are NaN for tiles without bounds.
+    tile_bounds = detections.get_bounds(union_bounds=False).bounds
+    tile_mins = tile_bounds[["minx", "miny"]].to_numpy()
+    tile_maxs = tile_bounds[["maxx", "maxy"]].to_numpy()
+    tile_centers = (tile_mins + tile_maxs) / 2
 
     # Detections can be exactly halfway between tiles, since they're located on the pixel grid. Each
     # tile's version of the same detection can also differ slightly due to numerical precision. Shift
     # the locations by a tiny amount (4mm for a 400m tile) when computing the nearest tile, so the
-    # tiles always agree about which one of them should keep the detection.
-    shift = 1e-5 * (tile_bounds[0, 2] - tile_bounds[0, 0])
+    # tiles always agree about which one of them should keep the detection. The shift is right and
+    # down because pixels are located by their upper-left corner, so this moves into the pixel.
+    # The x and y shifts differ so that detections aren't moved along a diagonal line between tiles.
+    # The shift is relative to the tile width, rather than a fixed distance, so that it's far smaller
+    # than a pixel regardless of the resolution or the units of the CRS (e.g. meters or degrees).
+    x_shift = 1e-5 * (tile_bounds["maxx"] - tile_bounds["minx"]).max()
+    y_shift = -x_shift / np.sqrt(2)
 
     updated_rd_list = []
     for tile_index, rd in enumerate(detections.region_detections):
 
         def keep_nearest_to_tile(detections_gdf: gpd.GeoDataFrame):
-            centroids = detections_gdf.centroid
-            locations = np.column_stack([centroids.x, centroids.y]) + shift
-            _, nearest_tile_indices = tile_centers.query(locations)
+            geometry = detections_gdf.geometry
+            detections_gdf = detections_gdf[~(geometry.isna() | geometry.is_empty)]
+            if not (detections_gdf.geom_type == "Point").all():
+                raise ValueError(
+                    "Only point detections are supported. For polygons, use "
+                    "suppress_tile_boundary_with_NMS instead."
+                )
+
+            geometry = detections_gdf.geometry
+            locations = np.column_stack([geometry.x + x_shift, geometry.y + y_shift])
+            # Compute the distance from each detection (rows) to the center of each tile (columns)
+            distances = cdist(locations, tile_centers)
+            # Only consider tiles which contain the detection. If none do, which can happen for
+            # detections exactly on the outer edge, consider all of them.
+            in_tile = np.all(
+                (locations[:, None] >= tile_mins) & (locations[:, None] <= tile_maxs),
+                axis=2,
+            )
+            in_no_tile = ~in_tile.any(axis=1, keepdims=True)
+            distances = np.where(in_tile | in_no_tile, distances, np.inf)
+            # Ignore tiles without bounds, which have a NaN distance if they're considered
+            nearest_tile_indices = np.nanargmin(distances, axis=1)
             return detections_gdf[nearest_tile_indices == tile_index]
 
         updated_rd_list.append(rd.apply_function_to_detections(keep_nearest_to_tile))
