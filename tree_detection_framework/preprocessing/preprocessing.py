@@ -77,9 +77,9 @@ class UnboundedGridGeoSampler(GridGeoSampler):
             units: defines if ``size`` and ``stride`` are in pixel or CRS units
             allow_smaller_tiles: If True, includes all tiles regardless of size.
                 If False, behaves like GridGeoSampler. Defaults to True.
-            intersecting_dataset: If provided, tiles which do not intersect the extent of any file
-                in this dataset are skipped. The placement of the tiles is still determined only by
-                `dataset`. Defaults to None.
+            intersecting_dataset: If provided, tiles which do not intersect the extent of any item
+                in this dataset's index are skipped. The placement of the tiles is still determined
+                only by `dataset`. Defaults to None.
         """
         GeoSampler.__init__(self, dataset, roi)
         self.size = _to_tuple(size)
@@ -337,12 +337,14 @@ def create_intersection_dataloader(
     # would start at an arbitrary offset from the pixel grid, causing the raster to be resampled and
     # misaligned with the vector data. This must follow the creation of the intersection dataset,
     # since that updates the CRS and resolution of the raster dataset to match the vector dataset.
+    # Tiles outside the intersection are skipped because the intersection dataset can't be queried
+    # there. Tiles can extend past the raster, so checking only the vector data isn't sufficient.
     sampler = UnboundedGridGeoSampler(
         raster_data,
         size=chip_size,
         stride=chip_stride,
         units=units,
-        intersecting_dataset=vector_data,
+        intersecting_dataset=intersection_data,
     )
     dataloader = DataLoader(
         intersection_data, sampler=sampler, collate_fn=stack_samples

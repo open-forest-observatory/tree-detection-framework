@@ -940,11 +940,17 @@ class GeometricTreeCrownDetector(Detector):
             binary_patch = patch > threshold
             # Convet the mask to a shapely object
             patch_mask_poly = mask_to_shapely(binary_patch, backend=self.backend)
+            if self.backend == "cv2":
+                # The cv2 polygons pass through the centers of the boundary pixels. Expand by half a
+                # pixel to cover them fully, so treetops on boundary pixels are within the mask.
+                patch_mask_poly = patch_mask_poly.buffer(0.5, join_style="mitre")
 
             # When cropping the patch, the coordinates are relative to the patch
-            # It needs to be translated back to the global coordinates of the image
+            # It needs to be translated back to the global coordinates of the image. The additional
+            # half pixel is because the mask polygon represents the center of pixel (i, j) as (j, i),
+            # but in the image coordinates, which the treetops use, it's (j + 0.5, i + 0.5).
             mask_global_poly = shapely.affinity.translate(
-                patch_mask_poly, xoff=min_col, yoff=min_row
+                patch_mask_poly, xoff=min_col + 0.5, yoff=min_row + 0.5
             )
             all_polygon_masks.append(mask_global_poly)
 
