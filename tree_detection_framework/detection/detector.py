@@ -591,6 +591,10 @@ class GeometricTreeTopDetector(Detector):
         # Get the selected coordinates
         selected_indices = np.argwhere(thresholded_mask)
 
+        # Track which pixels have been accepted as treetops, to break ties between pixels of equal
+        # height
+        accepted = np.zeros(image.shape, dtype=bool)
+
         for i, j in selected_indices:
             ht = image[i, j]
 
@@ -621,9 +625,18 @@ class GeometricTreeTopDetector(Detector):
 
             # Check if the pixel has the max height within the neighborhood
             if ht == np.max(neighborhood):
+                # If an equally-tall pixel in the neighborhood was already accepted, skip this one so
+                # that ties yield one treetop. The first in row-major order is retained.
+                accepted_neighborhood = accepted[i_min:i_max, j_min:j_max][mask]
+                if np.any(accepted_neighborhood & (neighborhood == ht)):
+                    continue
+
                 unsmoothed_height = unsmoothed_image[i, j]
                 # Ensure that the unsmoothed height is also above the minimum
                 if unsmoothed_height > self.min_ht:
+                    # Only mark pixels that are actually retained, so that a pixel dropped by the
+                    # height check cannot suppress a tied neighbor
+                    accepted[i, j] = True
                     all_treetop_pixel_coords.append(Point(j, i))
                     # The height is computed using the un-smoothed CHM since the smoothing will
                     # underestimate the true height.
