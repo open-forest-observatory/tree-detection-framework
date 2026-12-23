@@ -1,9 +1,10 @@
 import json
 import logging
+import math
 import random
 import tempfile
 from pathlib import Path
-from typing import List, Optional, Union
+from typing import List, Optional, Tuple, Union
 
 import matplotlib.pyplot as plt
 import pyproj
@@ -128,6 +129,45 @@ def create_spatial_split(
     raise NotImplementedError()
 
 
+def round_chips_to_whole_pixels(
+    chip_size: float, chip_stride: float, units: Units, resolution: float
+) -> Tuple[int, int]:
+    """
+    Convert the chip size and stride to whole numbers of pixels, logging a warning if this changes
+    them. If chips were not aligned to the pixel grid, the data would be resampled differently for
+    each one. This alters the data and causes overlapping chips to disagree about locations.
+
+    Args:
+        chip_size (float): Size of the chips, in pixels or CRS units.
+        chip_stride (float): Stride of the chips, in pixels or CRS units.
+        units (Units): Whether the size and stride are in units of pixels or the CRS.
+        resolution (float): The size of a pixel in CRS units.
+
+    Raises:
+        ValueError: If the size or stride is less than one pixel after rounding.
+
+    Returns:
+        Tuple[int, int]: The chip size and stride in pixels
+    """
+    rounded_values = []
+    for name, value in (("size", chip_size), ("stride", chip_stride)):
+        value_pixels = value / resolution if units == Units.CRS else value
+        rounded = round(value_pixels)
+        if rounded < 1:
+            raise ValueError(
+                f"The chip {name} must be at least one pixel, but it is {value_pixels:.6g} pixels"
+            )
+        # Don't warn about differences which are only due to numerical precision
+        if not math.isclose(value_pixels, rounded, rel_tol=1e-6):
+            logging.warning(
+                f"Rounding the chip {name} from {value_pixels:.6g} to {rounded} pixels, since it "
+                "must be a whole number of pixels"
+            )
+        rounded_values.append(rounded)
+
+    return tuple(rounded_values)
+
+
 def create_dataloader(
     raster_folder_path: PATH_TYPE,
     chip_size: float,
@@ -149,9 +189,11 @@ def create_dataloader(
         raster_folder_path (PATH_TYPE): Path to the folder or raster files
         chip_size (float):
             Dimension of the chip. May be pixels or meters, based on `use_units_meters`.
+            Rounded to a whole number of pixels.
         chip_stride (Optional[float], optional):
             Stride of the chip. May be pixels or meters, based on `use_units_meters`. If used,
-            `chip_overlap_percentage` should not be set. Defaults to None.
+            `chip_overlap_percentage` should not be set. Rounded to a whole number of pixels.
+            Defaults to None.
         chip_overlap_percentage (Optional[float], optional):
             Percent overlap of the chip from 0-100. If used, `chip_stride` should not be set.
             Defaults to None.
@@ -248,9 +290,13 @@ def create_dataloader(
 
     logging.info(f"Stride = {chip_stride}")
 
+    chip_size, chip_stride = round_chips_to_whole_pixels(
+        chip_size, chip_stride, units=units, resolution=final_dataset.res
+    )
+
     # Create a sampler to generate contiguous tiles of the input dataset
     sampler = UnboundedGridGeoSampler(
-        final_dataset, size=chip_size, stride=chip_stride, units=units
+        final_dataset, size=chip_size, stride=chip_stride, units=Units.PIXELS
     )
     dataloader = DataLoader(
         final_dataset, batch_size=batch_size, sampler=sampler, collate_fn=stack_samples
@@ -277,8 +323,11 @@ def create_intersection_dataloader(
         raster_data (PATH_TYPE): Path to raster file or the folder containing raster files.
         vector_data (Union[PATH_TYPE, RegionDetectionsSet]):
             Path to the vector file or outputs from a Detector as a RegionDetectionsSet object.
-        chip_size (float): Size of the chips in pixels or meters.
-        chip_stride (float, optional): Stride of the chips in pixels or meters. Defaults to None.
+        chip_size (float):
+            Size of the chips in pixels or meters. Rounded to a whole number of pixels.
+        chip_stride (float, optional):
+            Stride of the chips in pixels or meters. Rounded to a whole number of pixels. Defaults
+            to None.
         chip_overlap_percentage (float, optional): Percent overlap of the chips from 0-100. Defaults to None.
         use_units_meters (bool, optional): Use meters as units for chip size and stride. Defaults to False.
         resolution (Optional[float], optional):
@@ -320,9 +369,13 @@ def create_intersection_dataloader(
         vector_data, raster_data
     )  # Switched raster and vector temporarily for Emerald Point CHM
 
+    chip_size, chip_stride = round_chips_to_whole_pixels(
+        chip_size, chip_stride, units=units, resolution=intersection_data.res
+    )
+
     # Create a sampler to generate contiguous tiles of the input dataset
     sampler = UnboundedGridGeoSampler(
-        intersection_data, size=chip_size, stride=chip_stride, units=units
+        intersection_data, size=chip_size, stride=chip_stride, units=Units.PIXELS
     )
     dataloader = DataLoader(
         intersection_data, sampler=sampler, collate_fn=stack_samples
