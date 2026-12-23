@@ -1,4 +1,5 @@
 import logging
+import math
 import os.path
 import tempfile
 from collections import defaultdict, namedtuple
@@ -13,6 +14,10 @@ import rasterio
 import shapely.geometry
 import torch
 from PIL import Image
+from rasterio.enums import Resampling
+from rasterio.io import DatasetReader
+from rasterio.transform import from_origin
+from rasterio.vrt import WarpedVRT
 from shapely.affinity import affine_transform
 from torch.utils.data import DataLoader, Dataset
 from torchgeo.datamodules import GeoDataModule
@@ -48,11 +53,62 @@ class CustomRasterDataset(RasterDataset):
         filename_glob (str): Glob pattern to match files in the directory.
         is_image (bool): Indicates that the data being loaded is image data.
         separate_files (bool): True if data is stored in a separate file for each band, else False.
+        resampling (Resampling): How torchgeo resamples when cutting tiles from an opened file. Files
+            are already resampled (bilinearly) when opened, so this only needs to copy pixels.
+
+    If multiple files are used, they are assumed not to overlap. Each file is resampled to a grid
+    which starts at its own corner, so if a tile extends into a neighboring file whose grid is not
+    aligned, the neighbor's data can be offset by up to about one pixel within that tile.
     """
 
     filename_glob: str = "*.tif"  # To match all TIFF files
     is_image: bool = True
     separate_files: bool = False
+    resampling = Resampling.nearest
+
+    def _load_warp_file(self, filepath: PATH_TYPE) -> Union[DatasetReader, WarpedVRT]:
+        """
+        Open a raster as a view which is bilinearly resampled to `self.res`, the target resolution
+        set when the dataset was created (not necessarily the file's native resolution).
+
+        This overrides the torchgeo method, which leaves the resampling to `rasterio.merge`. That
+        rounds the raster's position and size to whole pixels, which shifts and stretches the data,
+        and also adds spurious pixels along the edge of nodata regions.
+
+        Args:
+            filepath (PATH_TYPE): File to load and warp
+
+        Returns:
+            Union[DatasetReader, WarpedVRT]:
+                The unmodified file if it already has the target CRS and resolution, otherwise a
+                resampled view of it.
+        """
+        src = rasterio.open(filepath)
+
+        # Use the original pixels if there is nothing to change
+        if src.crs == self.crs and np.allclose(src.res, self.res, rtol=1e-6, atol=0):
+            return src
+
+        # Match how torchgeo computes the bounds which are used to lay out the tiles
+        with WarpedVRT(src, crs=self.crs) as vrt:
+            left, bottom, right, top = vrt.bounds
+
+        # Tiles are laid out from the lower left corner, so align the pixels to it. The small
+        # tolerance avoids adding an extra pixel because of floating point error.
+        width = math.ceil((right - left) / self.res - 1e-6)
+        height = math.ceil((top - bottom) / self.res - 1e-6)
+        transform = from_origin(left, bottom + height * self.res, self.res, self.res)
+
+        vrt = WarpedVRT(
+            src,
+            crs=self.crs,
+            transform=transform,
+            width=width,
+            height=height,
+            resampling=Resampling.bilinear,
+        )
+        src.close()
+        return vrt
 
 
 class CustomVectorDataset(VectorDataset):
