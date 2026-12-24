@@ -189,7 +189,7 @@ def create_dataloader(
         raster_folder_path (PATH_TYPE): Path to the folder or raster files
         chip_size (float):
             Dimension of the chip. May be pixels or meters, based on `use_units_meters`.
-            Rounded to a whole number of pixels.
+            Will be rounded to a whole number of pixels.
         chip_stride (Optional[float], optional):
             Stride of the chip. May be pixels or meters, based on `use_units_meters`. If used,
             `chip_overlap_percentage` should not be set. Rounded to a whole number of pixels.

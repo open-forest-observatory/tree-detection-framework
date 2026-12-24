@@ -548,16 +548,27 @@ def remove_detections_from_tile_overlap(
             locations = np.column_stack([geometry.x + x_shift, geometry.y + y_shift])
             # Compute the distance from each detection (rows) to the center of each tile (columns)
             distances = cdist(locations, tile_centers)
-            # Only consider tiles which contain the detection. If none do, which can happen for
-            # detections exactly on the outer edge, consider all of them.
+            # Determine which tiles contain each detection, as a (n_detections, n_tiles) boolean array.
+            # The extra axis added to the locations compares every detection to every tile, and
+            # np.all requires both the x and y coordinates to be within the tile's bounds. This is
+            # always False for tiles without bounds, since comparisons to NaN are False.
             in_tile = np.all(
                 (locations[:, None] >= tile_mins) & (locations[:, None] <= tile_maxs),
                 axis=2,
             )
+            # Identify detections which aren't in any tile, as a (n_detections, 1) boolean array. This
+            # can happen if the shift moves a detection on the outer edge out of its only tile.
             in_no_tile = ~in_tile.any(axis=1, keepdims=True)
+            # Set the distance to infinity for tiles which don't contain the detection, so they can't
+            # be the nearest. Detections which aren't in any tile keep their distances to all tiles,
+            # so they're still assigned to the nearest one rather than being arbitrarily assigned.
             distances = np.where(in_tile | in_no_tile, distances, np.inf)
-            # Ignore tiles without bounds, which have a NaN distance if they're considered
+            # Get the index of the nearest tile for each detection. If there's an exact tie, this is
+            # the first one. Tiles without bounds can still have NaN distances for detections which
+            # aren't in any tile, so use nanargmin to ignore them.
             nearest_tile_indices = np.nanargmin(distances, axis=1)
+            # Keep only the detections for which this tile is the nearest. The other tiles make the
+            # same comparison for their own copies, so exactly one tile keeps each detection.
             return detections_gdf[nearest_tile_indices == tile_index]
 
         updated_rd_list.append(rd.apply_function_to_detections(keep_nearest_to_tile))
