@@ -10,6 +10,7 @@ import fiona.transform
 import matplotlib.pyplot as plt
 import numpy as np
 import rasterio
+import rasterio.warp
 import shapely.geometry
 import torch
 from PIL import Image
@@ -110,22 +111,30 @@ class CustomVectorDataset(VectorDataset):
 
         shapes = []
         attributes = []
+        query_box = shapely.geometry.box(query.minx, query.miny, query.maxx, query.maxy)
+        # Use WKT because the dictionary (PROJ) representation loses the datum of some CRSs, which
+        # can shift the features by more than 100 meters
+        dst_crs = self.crs.to_wkt()
         for filepath in filepaths:
             with fiona.open(filepath) as src:
-                # We need to know the bounding box of the query in the source CRS
-                (minx, maxx), (miny, maxy) = fiona.transform.transform(
-                    self.crs.to_dict(),
-                    src.crs,
-                    [query.minx, query.maxx],
-                    [query.miny, query.maxy],
+                # We need to know the bounding box of the query in the source CRS. This transforms
+                # points along every edge of the query, rather than only two opposite corners, so the
+                # box covers the whole query even if the CRSs are rotated or warped relative to each
+                # other.
+                minx, miny, maxx, maxy = rasterio.warp.transform_bounds(
+                    self.crs, src.crs, query.minx, query.miny, query.maxx, query.maxy
                 )
 
                 # Filter geometries to those that intersect with the bounding box
                 for feature in src.filter(bbox=(minx, miny, maxx, maxy)):
                     # Warp geometries to requested CRS
                     shape = fiona.transform.transform_geom(
-                        src.crs, self.crs.to_dict(), feature["geometry"]
+                        src.crs, dst_crs, feature["geometry"]
                     )
+                    # The bounding box in the source CRS can be larger than the query, so skip any
+                    # features which are entirely outside of the query
+                    if not query_box.intersects(shapely.geometry.shape(shape)):
+                        continue
                     label = self.get_label(feature)
                     shapes.append((shape, label))
                     attributes.append(feature["properties"])  # Non-geometry properties
