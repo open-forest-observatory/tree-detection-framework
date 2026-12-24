@@ -11,6 +11,7 @@ from geopandas import GeoDataFrame
 from PIL import Image
 from polygone_nms import nms
 from rasterio.mask import mask
+from scipy.spatial.distance import cdist
 from shapely import box
 from shapely.geometry import MultiPolygon, Polygon, mapping
 from shapely.ops import unary_union
@@ -20,7 +21,6 @@ from tree_detection_framework.detection.region_detections import (
     RegionDetections,
     RegionDetectionsSet,
 )
-from tree_detection_framework.utils.geometric import make_polygon_set_nonoverlapping
 from tree_detection_framework.utils.raster import get_valid_raster_region
 
 
@@ -495,56 +495,85 @@ def remove_out_of_bounds_detections(
 
 def remove_detections_from_tile_overlap(
     detections: RegionDetectionsSet,
-    retain_method: str = "within",
 ) -> RegionDetectionsSet:
-    """Remove detections in overlapping regions of tiles by defining a central "core" area of each
-    tile which is farthest from the boundary and keeping detections within that region.
+    """Remove duplicate point detections in overlapping regions of tiles by keeping each detection
+    only if it came from the nearest tile (by distance to the tile's center) that contains it. On a
+    regular grid, this splits each overlap down the middle, so detections are kept from the tile
+    where they are farthest from the boundary.
+
+    This assumes that overlapping tiles detect the same points. If their pixels aren't aligned, the
+    locations may differ between tiles, so a few detections next to a seam may be lost or duplicated.
 
     Args:
         detections (RegionDetectionsSet):
-            The detections to suppress
-        retain_method (str, optional):
-            How to deal with edge detections. "within" keeps detections that are fully within the
-            interior region, "intersects" keeps any that touch the interior region, and "clip" clips
-            detections on the boundary so only the portion within the interior is retained. Defaults
-            to "within".
+            The point detections to suppress. Any with missing or empty geometries are dropped.
+
+    Raises:
+        ValueError: If any detections are not points. Each tile can produce a different version of
+            the same polygon, so use `suppress_tile_boundary_with_NMS` for these instead.
 
     Returns:
         RegionDetectionsSet: Updated detections
     """
+    # Get the (minx, miny, maxx, maxy) bounds of each tile. These are NaN for tiles without bounds.
+    tile_bounds = detections.get_bounds(union_bounds=False).bounds
+    tile_mins = tile_bounds[["minx", "miny"]].to_numpy()
+    tile_maxs = tile_bounds[["maxx", "maxy"]].to_numpy()
+    tile_centers = (tile_mins + tile_maxs) / 2
+
+    # Detections can be exactly halfway between tiles, since they're located on the pixel grid. Each
+    # tile's version of the same detection can also differ slightly due to numerical precision. Shift
+    # the locations by a tiny amount (4mm for a 400m tile) when computing the nearest tile, so the
+    # tiles always agree about which one of them should keep the detection. The shift is right and
+    # down because pixels are located by their upper-left corner, so this moves into the pixel.
+    # The x and y shifts differ so that detections aren't moved along a diagonal line between tiles.
+    # The shift is relative to the tile width, rather than a fixed distance, so that it's far smaller
+    # than a pixel regardless of the resolution or the units of the CRS (e.g. meters or degrees).
+    x_shift = 1e-5 * (tile_bounds["maxx"] - tile_bounds["minx"]).max()
+    y_shift = -x_shift / np.sqrt(2)
+
     updated_rd_list = []
-    # Get the bounds of each tile
-    detection_bounds = detections.get_bounds(union_bounds=False).tolist()
-    # Find the core nonoverlapping region of each tile
-    core_detection_bounds = make_polygon_set_nonoverlapping(detection_bounds)
+    for tile_index, rd in enumerate(detections.region_detections):
 
-    for rd, core_bounds in zip(detections.region_detections, core_detection_bounds):
-
-        def update_detections(detections: gpd.GeoDataFrame):
-            if retain_method == "within":
-                # Keep detections that are fully within the interior region
-                updated_detections = detections[detections.within(core_bounds)]
-            elif retain_method == "intersects":
-                # Keep detections that intersect the interior region
-                updated_detections = detections[detections.intersects(core_bounds)]
-            elif retain_method == "clip":
-                # Clip detections to the interior region, entirely dropping empty geometries
-                updated_detections = detections.clip(core_bounds)
-            else:
+        def keep_nearest_to_tile(detections_gdf: gpd.GeoDataFrame):
+            geometry = detections_gdf.geometry
+            detections_gdf = detections_gdf[~(geometry.isna() | geometry.is_empty)]
+            if not (detections_gdf.geom_type == "Point").all():
                 raise ValueError(
-                    f"retain_method was {retain_method}, but should be 'within', 'intersects', or 'clip'"
+                    "Only point detections are supported. For polygons, use "
+                    "suppress_tile_boundary_with_NMS instead."
                 )
 
-            return updated_detections
+            geometry = detections_gdf.geometry
+            locations = np.column_stack([geometry.x + x_shift, geometry.y + y_shift])
+            # Compute the distance from each detection (rows) to the center of each tile (columns)
+            distances = cdist(locations, tile_centers)
+            # Determine which tiles contain each detection, as a (n_detections, n_tiles) boolean array.
+            # The extra axis added to the locations compares every detection to every tile, and
+            # np.all requires both the x and y coordinates to be within the tile's bounds. This is
+            # always False for tiles without bounds, since comparisons to NaN are False.
+            in_tile = np.all(
+                (locations[:, None] >= tile_mins) & (locations[:, None] <= tile_maxs),
+                axis=2,
+            )
+            # Identify detections which aren't in any tile, as a (n_detections, 1) boolean array. This
+            # can happen if the shift moves a detection on the outer edge out of its only tile.
+            in_no_tile = ~in_tile.any(axis=1, keepdims=True)
+            # Set the distance to infinity for tiles which don't contain the detection, so they can't
+            # be the nearest. Detections which aren't in any tile keep their distances to all tiles,
+            # so they're still assigned to the nearest one rather than being arbitrarily assigned.
+            distances = np.where(in_tile | in_no_tile, distances, np.inf)
+            # Get the index of the nearest tile for each detection. If there's an exact tie, this is
+            # the first one. Tiles without bounds can still have NaN distances for detections which
+            # aren't in any tile, so use nanargmin to ignore them.
+            nearest_tile_indices = np.nanargmin(distances, axis=1)
+            # Keep only the detections for which this tile is the nearest. The other tiles make the
+            # same comparison for their own copies, so exactly one tile keeps each detection.
+            return detections_gdf[nearest_tile_indices == tile_index]
 
-        # Apply the function to the detections DataFrame to suppress detections in the edge region
-        updated_rd = rd.apply_function_to_detections(update_detections)
-        # Record the result
-        updated_rd_list.append(updated_rd)
+        updated_rd_list.append(rd.apply_function_to_detections(keep_nearest_to_tile))
 
-    # Create a new RDS
-    updated_rds = RegionDetectionsSet(updated_rd_list)
-    return updated_rds
+    return RegionDetectionsSet(updated_rd_list)
 
 
 def remove_maskfile_detections(
