@@ -19,7 +19,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -27,10 +27,10 @@
       
     
     
-      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/page-nav.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -689,6 +689,8 @@
       
         
       
+        
+      
     
     
     
@@ -837,6 +839,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-cpu-only-image" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The CPU-only image
+      
+    </span>
+  </a>
   
 </li>
       
@@ -1104,6 +1117,34 @@
     
   
     postprocess
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../polygons_to_points/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    polygons_to_points
   
 
     
@@ -1981,6 +2022,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-cpu-only-image" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The CPU-only image
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#getting-data-in-and-results-out" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2126,44 +2178,102 @@ selected this way.</p>
 </tr>
 </tbody>
 </table>
+<h2 id="the-cpu-only-image">The CPU-only image<a class="headerlink" href="#the-cpu-only-image" title="Permanent link">&para;</a></h2>
+<p>If you only need the geometric detector, or your machine has no GPU, use the <code>latest-cpu</code> tag. It is
+much smaller because it leaves out the CUDA libraries, SAM2, SAM3, and all model weights:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>docker run --rm -v "$PWD/data:/data" \
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    ghcr.io/open-forest-observatory/tree-detection-framework:latest-cpu \
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    python -m tree_detection_framework.entrypoints.&lt;script_name&gt; [arguments]
+</code></pre></div>
+<p>It is used the same way as the full image, without <code>--gpus all</code>. The detectors differ as follows:</p>
+<table>
+<thead>
+<tr>
+<th>Detector</th>
+<th>In the CPU-only image?</th>
+<th>Weights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>geometric</code></td>
+<td>yes</td>
+<td>None needed.</td>
+</tr>
+<tr>
+<td><code>deepforest</code></td>
+<td>yes</td>
+<td>Downloaded on first use.</td>
+</tr>
+<tr>
+<td><code>tcd</code></td>
+<td>yes</td>
+<td>Downloaded on first use.</td>
+</tr>
+<tr>
+<td><code>detectree2</code></td>
+<td>yes</td>
+<td>Must be mounted. See below.</td>
+</tr>
+<tr>
+<td><code>sam2</code>, <code>sam3</code></td>
+<td><strong>no</strong></td>
+<td>Use the full image.</td>
+</tr>
+</tbody>
+</table>
+<p>For <code>detectree2</code>, download the weights once and mount the folder containing them at
+<code>/app/checkpoints</code>, where TDF looks by default:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>mkdir -p checkpoints
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>curl -fL -o checkpoints/230103_randresize_full.pth \
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>    https://zenodo.org/records/10522461/files/230103_randresize_full.pth
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>docker run --rm \
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>    -v "$PWD/data:/data" -v "$PWD/checkpoints:/app/checkpoints:ro" \
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>    ghcr.io/open-forest-observatory/tree-detection-framework:latest-cpu \
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    python -m tree_detection_framework.entrypoints.generate_predictions \
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>        --raster-folder-path /data/ortho.tif --chip-size 1024 \
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>        --tree-detection-model detectree2 \
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>        --predictions-save-path /data/detectree2_detections.gpkg
+</code></pre></div>
+<p>The rest of this page describes the full image, unless noted otherwise.</p>
 <h2 id="getting-data-in-and-results-out">Getting data in and results out<a class="headerlink" href="#getting-data-in-and-results-out" title="Permanent link">&para;</a></h2>
 <p>The container has its own filesystem. Your orthomosaics are not in it, and files it writes are gone
 when it exits unless they land in a mounted directory.</p>
 <p>The simplest approach is one mount for everything, using paths inside the container in the TDF
 arguments:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>docker run --rm --gpus all \
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    -v &quot;$PWD/data:/data&quot; \
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    ghcr.io/open-forest-observatory/tree-detection-framework:latest \
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>    python -m tree_detection_framework.entrypoints.generate_predictions \
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>        --raster-folder-path /data/emerald-point-ortho \
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>        --chip-size 1024 \
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>        --chip-stride 768 \
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>        --resolution 0.05 \
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>        --tree-detection-model deepforest \
-<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>        --run-nms \
-<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>        --predictions-save-path /data/detections.gpkg
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>docker run --rm --gpus all \
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    -v "$PWD/data:/data" \
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>    ghcr.io/open-forest-observatory/tree-detection-framework:latest \
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>    python -m tree_detection_framework.entrypoints.generate_predictions \
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>        --raster-folder-path /data/emerald-point-ortho \
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>        --chip-size 1024 \
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>        --chip-stride 768 \
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>        --resolution 0.05 \
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>        --tree-detection-model deepforest \
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>        --predictions-save-path /data/detections.gpkg
 </code></pre></div>
 <p>Note that <code>--raster-folder-path</code> and <code>--predictions-save-path</code> are <code>/data/...</code>, the paths <em>inside</em>
 the container, not the host paths. This is the most common mistake: passing a host path that does
 not exist in the container gives a confusing "file not found" for a file you can plainly see.</p>
 <p>To keep inputs safe, mount them read-only and give outputs their own writable mount:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>docker run --rm --gpus all \
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    -v &quot;$PWD/data:/data:ro&quot; \
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>    -v &quot;$PWD/outputs:/outputs&quot; \
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    ghcr.io/open-forest-observatory/tree-detection-framework:latest \
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    python -m tree_detection_framework.entrypoints.generate_predictions \
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>        --raster-folder-path /data/emerald-point-ortho \
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>        --chip-size 1024 \
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>        --tree-detection-model deepforest \
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>        --predictions-save-path /outputs/detections.gpkg
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>docker run --rm --gpus all \
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>    -v "$PWD/data:/data:ro" \
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>    -v "$PWD/outputs:/outputs" \
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>    ghcr.io/open-forest-observatory/tree-detection-framework:latest \
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>    python -m tree_detection_framework.entrypoints.generate_predictions \
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>        --raster-folder-path /data/emerald-point-ortho \
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>        --chip-size 1024 \
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>        --tree-detection-model deepforest \
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>        --predictions-save-path /outputs/detections.gpkg
 </code></pre></div>
 <h3 id="file-ownership">File ownership<a class="headerlink" href="#file-ownership" title="Permanent link">&para;</a></h3>
 <p>By default the container runs as root, so files it writes into a mounted directory are owned by
 root on the host and you may not be able to delete or edit them without <code>sudo</code>. Passing your own
 user and group ID avoids this:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>docker run --rm --gpus all --user &quot;$(id -u):$(id -g)&quot; \
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    -v &quot;$PWD/outputs:/outputs&quot; \
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>    ...
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>docker run --rm --gpus all --user "$(id -u):$(id -g)" \
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>    -v "$PWD/outputs:/outputs" \
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>    ...
 </code></pre></div>
 <h2 id="model-weights">Model weights<a class="headerlink" href="#model-weights" title="Permanent link">&para;</a></h2>
 <p>The image bundles the dependencies for every supported detector. Weights for most of them are
@@ -2212,53 +2322,53 @@ so nothing extra is needed:</p>
 </table>
 <p>SAM3 weights are gated behind a HuggingFace access request and so are not included. Either mount a
 checkpoint you already have:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>docker run --rm --gpus all \
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>    -v &quot;$PWD/data:/data&quot; -v &quot;$PWD/checkpoints:/checkpoints&quot; \
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>    ghcr.io/open-forest-observatory/tree-detection-framework:latest \
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>    python -m tree_detection_framework.entrypoints.generate_predictions \
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>        --raster-folder-path /data/ortho.tif --chip-size 2000 \
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>        --tree-detection-model sam3 \
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>        --sam3-checkpoint-path /checkpoints/sam3.pt \
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>        --predictions-save-path /data/sam3_detections.gpkg
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>docker run --rm --gpus all \
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>    -v "$PWD/data:/data" -v "$PWD/checkpoints:/checkpoints" \
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>    ghcr.io/open-forest-observatory/tree-detection-framework:latest \
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>    python -m tree_detection_framework.entrypoints.generate_predictions \
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>        --raster-folder-path /data/ortho.tif --chip-size 2000 \
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>        --tree-detection-model sam3 \
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>        --sam3-checkpoint-path /checkpoints/sam3.pt \
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>        --predictions-save-path /data/sam3_detections.gpkg
 </code></pre></div>
 <p>or let it download them, passing a token via an environment variable so the token does not appear in
 your shell history or in <code>docker ps</code> output:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>docker run --rm --gpus all -e HF_TOKEN \
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>    -v &quot;$PWD/data:/data&quot; \
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>    ghcr.io/open-forest-observatory/tree-detection-framework:latest \
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>    python -m tree_detection_framework.entrypoints.generate_predictions \
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>        --raster-folder-path /data/ortho.tif --chip-size 2000 \
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>        --tree-detection-model sam3 \
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>        --sam3-huggingface-token &quot;$HF_TOKEN&quot; \
-<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>        --predictions-save-path /data/sam3_detections.gpkg
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>docker run --rm --gpus all -e HF_TOKEN \
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>    -v "$PWD/data:/data" \
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>    ghcr.io/open-forest-observatory/tree-detection-framework:latest \
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>    python -m tree_detection_framework.entrypoints.generate_predictions \
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>        --raster-folder-path /data/ortho.tif --chip-size 2000 \
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>        --tree-detection-model sam3 \
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>        --sam3-huggingface-token "$HF_TOKEN" \
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>        --predictions-save-path /data/sam3_detections.gpkg
 </code></pre></div>
 <p>With <code>-e HF_TOKEN</code> (no value), Docker passes through the variable of that name from your shell.</p>
 <h2 id="more-examples">More examples<a class="headerlink" href="#more-examples" title="Permanent link">&para;</a></h2>
 <p>Geometric detection from a canopy height model, which needs no GPU:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>docker run --rm -v &quot;$PWD/data:/data&quot; \
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>    ghcr.io/open-forest-observatory/tree-detection-framework:latest \
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>    python -m tree_detection_framework.entrypoints.detect_geometric_two_stage \
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>        /data/emerald-point-chm/chm.tif \
-<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>        /data/tree_tops.gpkg \
-<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>        --tree-crowns-save-path /data/tree_crowns.gpkg \
-<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>        --resolution 0.2 \
-<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>        --raster-blur-sigma 0.5
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>docker run --rm -v "$PWD/data:/data" \
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>    ghcr.io/open-forest-observatory/tree-detection-framework:latest \
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>    python -m tree_detection_framework.entrypoints.detect_geometric_two_stage \
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>        /data/emerald-point-chm/chm.tif \
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>        /data/tree_tops.gpkg \
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>        --tree-crowns-save-path /data/tree_crowns.gpkg \
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>        --resolution 0.2 \
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>        --raster-blur-sigma 0.5
 </code></pre></div>
 <p>Export tiles to inspect how a raster will be chipped:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>docker run --rm -v &quot;$PWD/data:/data&quot; \
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>    ghcr.io/open-forest-observatory/tree-detection-framework:latest \
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>    python -m tree_detection_framework.entrypoints.tile_data \
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>        --raster-folder-path /data/emerald-point-ortho \
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>        --chip-size 1024 --chip-stride 768 --resolution 0.05 \
-<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>        --save-folder /data/tiles --save-n-tiles 20 --random-sample
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>docker run --rm -v "$PWD/data:/data" \
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>    ghcr.io/open-forest-observatory/tree-detection-framework:latest \
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>    python -m tree_detection_framework.entrypoints.tile_data \
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>        --raster-folder-path /data/emerald-point-ortho \
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>        --chip-size 1024 --chip-stride 768 --resolution 0.05 \
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>        --save-folder /data/tiles --save-n-tiles 20 --random-sample
 </code></pre></div>
 <p>Read a script's own help text:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>docker run --rm ghcr.io/open-forest-observatory/tree-detection-framework:latest \
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>    python -m tree_detection_framework.entrypoints.generate_predictions --help
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>docker run --rm ghcr.io/open-forest-observatory/tree-detection-framework:latest \
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>    python -m tree_detection_framework.entrypoints.generate_predictions --help
 </code></pre></div>
 <p>Open a shell in the container to poke around:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>docker run --rm -it -v &quot;$PWD/data:/data&quot; \
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>    ghcr.io/open-forest-observatory/tree-detection-framework:latest bash
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>docker run --rm -it -v "$PWD/data:/data" \
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>    ghcr.io/open-forest-observatory/tree-detection-framework:latest bash
 </code></pre></div>
 <h2 id="things-that-do-not-work-in-a-container">Things that do not work in a container<a class="headerlink" href="#things-that-do-not-work-in-a-container" title="Permanent link">&para;</a></h2>
 <ul>
@@ -2272,7 +2382,7 @@ your shell history or in <code>docker ps</code> output:</p>
 </ul>
 <h2 id="the-default-command">The default command<a class="headerlink" href="#the-default-command" title="Permanent link">&para;</a></h2>
 <p>The image declares a default command:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>CMD python /app/tree_detection_framework/entrypoints/generate_predictions.py
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>CMD python /app/tree_detection_framework/entrypoints/generate_predictions.py
 </code></pre></div>
 <p>Running the image with no arguments therefore invokes <code>generate_predictions</code> with no arguments,
 which exits with an error about missing required arguments. This is expected — always append the
@@ -2299,7 +2409,7 @@ command you actually want, as shown above.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="September 1, 2026 04:24:18 UTC">September 1, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 23, 2026 04:25:06 UTC">December 23, 2026</span>
   </span>
 
     
@@ -2406,10 +2516,10 @@ command you actually want, as shown above.</p>
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.instant", "navigation.indexes", "navigation.top", "search.suggest", "search.highlight", "content.tabs.link", "content.code.annotation", "content.code.copy", "content.action.edit"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.instant", "navigation.indexes", "navigation.top", "search.suggest", "search.highlight", "content.tabs.link", "content.code.annotation", "content.code.copy", "content.action.edit"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>

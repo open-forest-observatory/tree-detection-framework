@@ -19,7 +19,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -27,10 +27,10 @@
       
     
     
-      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/page-nav.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -689,6 +689,8 @@
       
         
       
+        
+      
     
     
     
@@ -930,10 +932,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#with-run-nms" class="md-nav__link">
+  <a href="#with-run-nms-default" class="md-nav__link">
     <span class="md-ellipsis">
       
-        With --run-nms
+        With --run-nms (default)
       
     </span>
   </a>
@@ -941,10 +943,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#without-run-nms" class="md-nav__link">
+  <a href="#with-no-run-nms" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Without --run-nms
+        With --no-run-nms
       
     </span>
   </a>
@@ -1120,6 +1122,34 @@
     
   
     postprocess
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../polygons_to_points/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    polygons_to_points
   
 
     
@@ -2058,10 +2088,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#with-run-nms" class="md-nav__link">
+  <a href="#with-run-nms-default" class="md-nav__link">
     <span class="md-ellipsis">
       
-        With --run-nms
+        With --run-nms (default)
       
     </span>
   </a>
@@ -2069,10 +2099,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#without-run-nms" class="md-nav__link">
+  <a href="#with-no-run-nms" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Without --run-nms
+        With --no-run-nms
       
     </span>
   </a>
@@ -2131,10 +2161,9 @@ optionally plots and saves the result.</p>
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>    --resolution 0.05 \
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>    --tree-detection-model deepforest \
 <a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>    --batch-size 4 \
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>    --run-nms \
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>    --iou-threshold 0.3 \
-<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>    --min-confidence 0.3 \
-<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>    --predictions-save-path data/emerald-point-predictions.gpkg
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>    --iou-threshold 0.3 \
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>    --min-confidence 0.3 \
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>    --predictions-save-path data/emerald-point-predictions.gpkg
 </code></pre></div>
 <h2 id="required-arguments">Required arguments<a class="headerlink" href="#required-arguments" title="Permanent link">&para;</a></h2>
 <table>
@@ -2255,29 +2284,29 @@ optionally plots and saves the result.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>--run-nms</code></td>
+<td><code>--run-nms</code> / <code>--no-run-nms</code></td>
 <td>flag</td>
-<td>off</td>
-<td>Run non-maximum suppression across all tiles, merging them into a single set of detections. Recommended whenever chips overlap, since the same tree is otherwise detected once per chip that contains it.</td>
+<td>on</td>
+<td>Run non-maximum suppression across all tiles, merging them into a single set of detections. On by default, since without it the same tree is detected once per chip that contains it. Pass <code>--no-run-nms</code> to keep the per-tile structure instead.</td>
 </tr>
 <tr>
 <td><code>--iou-threshold</code></td>
 <td>number</td>
 <td><code>0.3</code></td>
-<td>Two detections overlapping by more than this intersection-over-union are treated as the same object, and the lower-scoring one is suppressed. Only applies when <code>--run-nms</code> is given.</td>
+<td>Two detections overlapping by more than this intersection-over-union are treated as the same object, and the lower-scoring one is suppressed. Ignored with <code>--no-run-nms</code>.</td>
 </tr>
 <tr>
 <td><code>--min-confidence</code></td>
 <td>number</td>
 <td><code>0.3</code></td>
-<td>Detections scoring below this are discarded. Only applies when <code>--run-nms</code> is given — except for SAM3, where this value is also passed to the detector as its confidence threshold regardless.</td>
+<td>Detections scoring below this are discarded. Ignored with <code>--no-run-nms</code> — except for SAM3, where this value is also passed to the detector as its confidence threshold regardless.</td>
 </tr>
 </tbody>
 </table>
 <div class="admonition note">
 <p class="admonition-title">How the output file is written depends on <code>--run-nms</code></p>
-<p>With <code>--run-nms</code>, the tiles are merged and a single flat layer of detections is written. Without
-it, the per-tile structure is preserved in the output file instead. See <a href="#output">Output</a> below.</p>
+<p>By default, the tiles are merged and a single flat layer of detections is written. With
+<code>--no-run-nms</code>, the per-tile structure is preserved in the output file instead. See <a href="#output">Output</a> below.</p>
 </div>
 <h2 id="model-checkpoint-options">Model checkpoint options<a class="headerlink" href="#model-checkpoint-options" title="Permanent link">&para;</a></h2>
 <p>Only the option matching your chosen <code>--tree-detection-model</code> is used.</p>
@@ -2348,7 +2377,7 @@ it, the per-tile structure is preserved in the output file instead. See <a href=
   is little to override here.</li>
 </ul>
 <p>Example:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>--detector-kwargs &#39;{&quot;points_per_side&quot;: 32, &quot;pred_iou_thresh&quot;: 0.6}&#39;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>--detector-kwargs '{"points_per_side": 32, "pred_iou_thresh": 0.6}'
 </code></pre></div>
 <h2 id="output">Output<a class="headerlink" href="#output" title="Permanent link">&para;</a></h2>
 <p>One file, written to the path you give as <code>--predictions-save-path</code>. <strong>If you omit that argument,
@@ -2357,7 +2386,7 @@ nothing is saved</strong> — the detections are computed and discarded (useful 
 the extension: use <code>.gpkg</code> for GeoPackage or <code>.geojson</code> for GeoJSON.</p>
 <p>Everything is written in the CRS of the input raster, unless <code>--output-CRS</code> overrides it.</p>
 <p><strong>The structure of the file depends on <code>--run-nms</code></strong>, and the two forms are not interchangeable.</p>
-<h3 id="with-run-nms">With <code>--run-nms</code><a class="headerlink" href="#with-run-nms" title="Permanent link">&para;</a></h3>
+<h3 id="with-run-nms-default">With <code>--run-nms</code> (default)<a class="headerlink" href="#with-run-nms-default" title="Permanent link">&para;</a></h3>
 <p>A single flat layer: overlapping tiles are merged, duplicates suppressed, and low-confidence
 detections dropped. This is the form you want for analysis or for loading into QGIS.</p>
 <table>
@@ -2388,7 +2417,7 @@ detections dropped. This is the form you want for analysis or for loading into Q
 </table>
 <p>Detector-specific columns are carried through as well: SAM2 adds <code>predicted_iou</code> and
 <code>stability_score</code>, and DeepForest adds <code>labels</code>.</p>
-<h3 id="without-run-nms">Without <code>--run-nms</code><a class="headerlink" href="#without-run-nms" title="Permanent link">&para;</a></h3>
+<h3 id="with-no-run-nms">With <code>--no-run-nms</code><a class="headerlink" href="#with-no-run-nms" title="Permanent link">&para;</a></h3>
 <p>A GeoPackage with <strong>two layers</strong>, preserving the tile structure:</p>
 <table>
 <thead>
@@ -2408,8 +2437,8 @@ detections dropped. This is the form you want for analysis or for loading into Q
 </tr>
 </tbody>
 </table>
-<p>This is the form <a href="../postprocess/"><code>postprocess</code></a> expects to read back, since reconstructing the
-per-tile set is what allows boundary-aware cleanup. Note that <code>.geojson</code> cannot hold multiple
+<p>This is the form <a href="../postprocess/"><code>postprocess</code></a> expects to read back, so pass <code>--no-run-nms</code> when its output will feed that step.
+Reconstructing the per-tile set is what allows boundary-aware cleanup. Note that <code>.geojson</code> cannot hold multiple
 layers, so use <code>.gpkg</code> in this mode.</p>
 <p><code>--view-predictions-plot</code> writes nothing to disk; it opens a window and blocks until you close it.</p>
 
@@ -2434,7 +2463,7 @@ layers, so use <code>.gpkg</code> in this mode.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="September 1, 2026 04:08:42 UTC">September 1, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="October 23, 2026 21:41:30 UTC">October 23, 2026</span>
   </span>
 
     
@@ -2541,10 +2570,10 @@ layers, so use <code>.gpkg</code> in this mode.</p>
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.instant", "navigation.indexes", "navigation.top", "search.suggest", "search.highlight", "content.tabs.link", "content.code.annotation", "content.code.copy", "content.action.edit"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.instant", "navigation.indexes", "navigation.top", "search.suggest", "search.highlight", "content.tabs.link", "content.code.annotation", "content.code.copy", "content.action.edit"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>
