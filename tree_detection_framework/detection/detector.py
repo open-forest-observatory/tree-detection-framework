@@ -525,7 +525,8 @@ class GeometricTreeTopDetector(Detector):
 
         Returns:
             tuple[List[Point], List[float]] containing:
-                all_treetop_pixel_coords (List[Point]): Detected treetop coordinates in pixel units.
+                all_treetop_pixel_coords (List[Point]): Detected treetop coordinates in pixel units,
+                    located at the center of the corresponding pixel.
                 all_treetop_heights (List[float]): Treetop heights corresponding to the coordinates.
         """
         all_treetop_pixel_coords = []
@@ -634,10 +635,15 @@ class GeometricTreeTopDetector(Detector):
                 unsmoothed_height = unsmoothed_image[i, j]
                 # Ensure that the unsmoothed height is also above the minimum
                 if unsmoothed_height > self.min_ht:
+                    # Integer coordinates refer to the upper left corner of a pixel, following the
+                    # GDAL convention (https://gdal.org/en/stable/tutorials/geotransforms_tut.html).
+                    # Pixel (i, j) therefore spans from (j, i) to (j + 1, i + 1), so add half a pixel
+                    # to place the point at the center rather than the corner.
+                    all_treetop_pixel_coords.append(Point(j + 0.5, i + 0.5))
                     # Only mark pixels that are actually retained, so that a pixel dropped by the
                     # height check cannot suppress a tied neighbor
                     accepted[i, j] = True
-                    all_treetop_pixel_coords.append(Point(j, i))
+
                     # The height is computed using the un-smoothed CHM since the smoothing will
                     # underestimate the true height.
                     all_treetop_heights.append(unsmoothed_height)
@@ -950,11 +956,17 @@ class GeometricTreeCrownDetector(Detector):
             binary_patch = patch > threshold
             # Convet the mask to a shapely object
             patch_mask_poly = mask_to_shapely(binary_patch, backend=self.backend)
+            if self.backend == "cv2":
+                # The cv2 polygons pass through the centers of the boundary pixels. Expand by half a
+                # pixel to cover them fully, so treetops on boundary pixels are within the mask.
+                patch_mask_poly = patch_mask_poly.buffer(0.5, join_style="mitre")
 
             # When cropping the patch, the coordinates are relative to the patch
-            # It needs to be translated back to the global coordinates of the image
+            # It needs to be translated back to the global coordinates of the image. The additional
+            # half pixel is because the mask polygon represents the center of pixel (i, j) as (j, i),
+            # but in the image coordinates, which the treetops use, it's (j + 0.5, i + 0.5).
             mask_global_poly = shapely.affinity.translate(
-                patch_mask_poly, xoff=min_col, yoff=min_row
+                patch_mask_poly, xoff=min_col + 0.5, yoff=min_row + 0.5
             )
             all_polygon_masks.append(mask_global_poly)
 
