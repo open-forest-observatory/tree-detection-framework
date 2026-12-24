@@ -17,6 +17,18 @@ jobs:
   build-and-push-image:
     runs-on: ubuntu-latest
 
+    strategy:
+      # Let each image publish even if the other one fails to build
+      fail-fast: false
+      matrix:
+        include:
+          # Full image with GPU support and all detectors
+          - dockerfile: Dockerfile
+            tag-suffix: ""
+          # Lightweight CPU-only image without SAM2 and SAM3
+          - dockerfile: Dockerfile.cpu
+            tag-suffix: "-cpu"
+
     permissions:
       contents: read
       packages: write
@@ -39,6 +51,9 @@ jobs:
         uses: docker/metadata-action@9ec57ed1fcdbf14dcef7dfbe97b2010124a938b7
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          # Applied to every tag, e.g. latest-cpu. onlatest covers the automatic latest tag too.
+          flavor: |
+            suffix=${{ matrix.tag-suffix }},onlatest=true
           tags: |
             # The first 4 lines are default; have to include them in order to specify the
             # 5th one (apply latest tag to main branch)
@@ -53,6 +68,7 @@ jobs:
         uses: docker/build-push-action@f2a1d5e99d037542a71f64918e516c093c6f3fc4
         with:
           context: .
+          file: ${{ matrix.dockerfile }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

@@ -300,7 +300,7 @@ class TCDModule:
         min_size_test: int = 0,
         max_size_test: int = 2048,
         num_classes: int = 2,
-        device: str = "cuda",
+        device: Optional[str] = None,
     ):
         """
         Args:
@@ -311,7 +311,8 @@ class TCDModule:
             min_size_test: Minimum input size for inference (0 = unconstrained).
             max_size_test: Maximum input size for inference.
             num_classes: Number of output classes (2 for TCD: canopy and tree).
-            device: Torch device string ("cuda" or "cpu").
+            device: Torch device string, e.g. "cuda" or "cpu". If None, "cuda" is used if
+                available, otherwise "cpu".
         """
         if DETECTRON2_AVAILABLE is False:
             raise ImportError(
@@ -324,7 +325,7 @@ class TCDModule:
             min_size_test=min_size_test,
             max_size_test=max_size_test,
             num_classes=num_classes,
-            device=device,
+            device=str(device or DEFAULT_DEVICE),
         )
 
     def _setup_cfg(

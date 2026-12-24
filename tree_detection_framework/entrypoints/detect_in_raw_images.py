@@ -3,8 +3,7 @@ import logging
 import warnings
 from pathlib import Path
 
-import torch
-
+from tree_detection_framework.constants import DEFAULT_DEVICE
 from tree_detection_framework.detection.detector import (
     DeepForestDetector,
     Detectree2Detector,
@@ -98,8 +97,7 @@ def main(
     Raises:
         ValueError: If an unknown model_key is provided.
     """
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Detecting on device: {device}")
+    print(f"Detecting on device: {DEFAULT_DEVICE}")
 
     # Create dataloader for raw images
     dataloader = create_image_dataloader(
@@ -114,14 +112,14 @@ def main(
     if model_key == "deepforest":
         model_params = {"backbone": "retinanet", "num_classes": 1}
         module = DeepForestModule(model_params)
-        module.to(device)
+        module.to(DEFAULT_DEVICE)
         detector = DeepForestDetector(module)
     elif model_key == "detectree2":
         model_params = {"update_model": str(detectree_checkpoints)}
         module = Detectree2Module(model_params)
         detector = Detectree2Detector(module)
     elif model_key == "sam2":
-        detector = SAMV2Detector(device=device)
+        detector = SAMV2Detector(device=DEFAULT_DEVICE)
         warnings.filterwarnings("ignore", message="cannot import name '_C' from 'sam2'")
         logging.getLogger().setLevel(logging.WARNING)
     else:
