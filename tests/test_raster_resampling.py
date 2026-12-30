@@ -98,8 +98,11 @@ def test_native_resolution_is_unchanged(tmp_path):
 
     # The raster is in the lower left corner of the tile
     np.testing.assert_array_equal(image[-180:, :184], data)
-    image[-180:, :184] = NODATA
-    assert np.all(image == NODATA)
+
+    # The rest of the tile, beyond the extent of the raster, is filled with nodata
+    outside_raster = np.ones(image.shape, dtype=bool)
+    outside_raster[-180:, :184] = False
+    assert np.all(image[outside_raster] == NODATA)
 
 
 @pytest.mark.parametrize("nodata", [NODATA, None])
