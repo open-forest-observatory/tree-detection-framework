@@ -145,6 +145,11 @@ docker pull ghcr.io/open-forest-observatory/tree-detection-framework:latest
 ```
 The `latest` tag tracks the `main` branch. All available tags are listed on the [packages](https://github.com/orgs/open-forest-observatory/packages?repo_name=tree-detection-framework) tab of the repository.
 
+If you don't need a GPU, there is also a much smaller and faster-to-boot CPU-only image that supports the geometric, DeepForest, Detectree2, and TCD detectors (not SAM2 or SAM3) and does not include any weights:
+```
+docker pull ghcr.io/open-forest-observatory/tree-detection-framework:latest-cpu
+```
+
 Two detectors need something at runtime: DeepForest downloads its own weights on first use (so the container needs network access), and the SAM3 weights are gated behind a HuggingFace access request and must be mounted or downloaded with a token. See the [Running with Docker](https://open-forest-observatory.github.io/tree-detection-framework/command_line_usage/running_with_docker/) documentation for how to mount data, get results back out, and run each entrypoint.
 
 ## Use

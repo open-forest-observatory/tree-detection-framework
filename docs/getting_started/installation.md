@@ -149,6 +149,10 @@ pip install mkdocs-material "mkdocstrings[python]" mkdocs-awesome-pages-plugin \
             mkdocs-git-committers-plugin-2
 ```
 
+On Python 3.10, also add `"pymdown-extensions<12.2"` to that command. Without it, pip installs versions
+of `mkdocstrings` and `pymdown-extensions` that do not work together, and the build fails with
+`Highlight.__init__() missing 1 required positional argument: 'md'`. Python 3.11 is not affected.
+
 The same list is installed by the `gh-pages` GitHub Actions workflow that deploys this site, which
 is the canonical copy of it.
 

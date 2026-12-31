@@ -20,7 +20,9 @@ jobs:
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
       - uses: actions/setup-python@v4
         with:
-          python-version: "3.10"
+          # Must be at least 3.11. On 3.10, pip falls back to an older mkdocstrings that is
+          # incompatible with the pymdown-extensions version it installs alongside it.
+          python-version: "3.11"
       - run: echo "cache_id=$(date --utc '+%V')" >> $GITHUB_ENV
       - uses: actions/cache@v3
         with:

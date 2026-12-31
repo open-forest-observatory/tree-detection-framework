@@ -30,6 +30,46 @@ selected this way.
 | `-v HOST:CONTAINER` | **yes** | Mount a host directory into the container. Without at least one of these, the container cannot see your data and anything it writes disappears when it exits. |
 | `--user $(id -u):$(id -g)` | no | Run as your own user so output files are owned by you. See [File ownership](#file-ownership) below. |
 
+## The CPU-only image
+
+If you only need the geometric detector, or your machine has no GPU, use the `latest-cpu` tag. It is
+much smaller because it leaves out the CUDA libraries, SAM2, SAM3, and all model weights:
+
+```
+docker run --rm -v "$PWD/data:/data" \
+    ghcr.io/open-forest-observatory/tree-detection-framework:latest-cpu \
+    python -m tree_detection_framework.entrypoints.<script_name> [arguments]
+```
+
+It is used the same way as the full image, without `--gpus all`. The detectors differ as follows:
+
+| Detector | In the CPU-only image? | Weights |
+| --- | --- | --- |
+| `geometric` | yes | None needed. |
+| `deepforest` | yes | Downloaded on first use. |
+| `tcd` | yes | Downloaded on first use. |
+| `detectree2` | yes | Must be mounted. See below. |
+| `sam2`, `sam3` | **no** | Use the full image. |
+
+For `detectree2`, download the weights once and mount the folder containing them at
+`/app/checkpoints`, where TDF looks by default:
+
+```
+mkdir -p checkpoints
+curl -fL -o checkpoints/230103_randresize_full.pth \
+    https://zenodo.org/records/10522461/files/230103_randresize_full.pth
+
+docker run --rm \
+    -v "$PWD/data:/data" -v "$PWD/checkpoints:/app/checkpoints:ro" \
+    ghcr.io/open-forest-observatory/tree-detection-framework:latest-cpu \
+    python -m tree_detection_framework.entrypoints.generate_predictions \
+        --raster-folder-path /data/ortho.tif --chip-size 1024 \
+        --tree-detection-model detectree2 \
+        --predictions-save-path /data/detectree2_detections.gpkg
+```
+
+The rest of this page describes the full image, unless noted otherwise.
+
 ## Getting data in and results out
 
 The container has its own filesystem. Your orthomosaics are not in it, and files it writes are gone

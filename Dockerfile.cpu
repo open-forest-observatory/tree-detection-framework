@@ -1,0 +1,66 @@
+# Lightweight CPU-only image. Supports the geometric, DeepForest, Detectree2, and TCD detectors.
+# SAM2 and SAM3 are intentionally left out; use the full image (see Dockerfile) for those.
+#
+# Build with: docker build -f Dockerfile.cpu -t tree-detection-framework:cpu .
+
+# Stage 1: builder
+# Build tools, compilers, and poetry are only needed here.
+FROM python:3.10-slim-bookworm AS builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git build-essential && \
+    rm -rf /var/lib/apt/lists/*
+
+# Poetry version matches the one that generated poetry.lock
+RUN pip install --no-cache-dir poetry==2.1.3 poetry-plugin-export==1.9.0
+
+WORKDIR /build
+COPY pyproject.toml poetry.lock ./
+
+# The lock file pins the CUDA build of torch, which pulls in several GB of NVIDIA libraries.
+# Export the locked versions, split out torch and torchvision so the same versions can be
+# installed from PyTorch's CPU index, and drop the packages only needed by the CUDA build.
+RUN poetry export --without dev --without-hashes -o locked.txt && \
+    sed -nE 's/^(torch|torchvision)==([^ ;]+).*/\1==\2+cpu/p' locked.txt > torch-cpu.txt && \
+    test "$(wc -l < torch-cpu.txt)" -eq 2 && \
+    grep -vE '^(torch|torchvision|triton|nvidia-[a-z0-9-]+)==' locked.txt > requirements.txt
+
+# Install into a virtual environment so it can be copied to the runtime stage without poetry.
+# --no-deps because the lock already lists every dependency, and to keep CUDA packages out.
+RUN python -m venv /opt/venv
+ENV PATH=/opt/venv/bin:$PATH
+RUN pip install --no-cache-dir --no-deps -r torch-cpu.txt \
+        --index-url https://download.pytorch.org/whl/cpu && \
+    pip install --no-cache-dir --no-deps -r requirements.txt
+
+# Install detectron2 (needed for Detectree2 and TCD) from source with --no-build-isolation so the
+# build can see torch. The constraints keep its dependencies from changing the locked versions.
+RUN pip install --no-cache-dir --no-build-isolation -c requirements.txt \
+    git+https://github.com/facebookresearch/detectron2.git
+
+# Stage 2: runtime
+FROM python:3.10-slim-bookworm
+
+# libgl1 and libglib2.0-0 are runtime deps for cv2; libexpat1 is one for rasterio/fiona
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libexpat1 libgl1 libglib2.0-0 && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /opt/venv /opt/venv
+COPY tree_detection_framework /app/tree_detection_framework
+
+WORKDIR /app
+ENV PATH=/opt/venv/bin:$PATH
+ENV PYTHONPATH=/app
+
+# Unnamed UIDs have no passwd entry and thus no home directory, so point HOME and the
+# HuggingFace cache at /home, which is made world read/writable below
+ENV HOME=/home
+ENV HF_HOME=/home/.cache/huggingface
+
+# No weights are bundled, to keep the image small. DeepForest and TCD download theirs on first
+# use; Detectree2 weights must be mounted into /app/checkpoints.
+RUN mkdir -p /app/checkpoints /home/.cache && chmod -R a+rwX /home
+
+# Run the detector script
+CMD ["python", "/app/tree_detection_framework/entrypoints/generate_predictions.py"]

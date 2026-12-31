@@ -370,13 +370,21 @@ def create_intersection_dataloader(
     )  # Switched raster and vector temporarily for Emerald Point CHM
 
     chip_size, chip_stride = round_chips_to_whole_pixels(
-        chip_size, chip_stride, units=units, resolution=intersection_data.res
+        chip_size, chip_stride, units=units, resolution=raster_data.res
     )
 
-    # Create a sampler to generate contiguous tiles of the input dataset
+    # Create a sampler to generate contiguous tiles of the raster. The tiles are placed based on the
+    # extent of the raster, rather than the intersection with the vector data. Otherwise, the tiles
+    # would start at an arbitrary offset from the pixel grid, causing the raster to be resampled and
+    # misaligned with the vector data. This must follow the creation of the intersection dataset,
+    # since that updates the CRS and resolution of the raster dataset to match the vector dataset.
     sampler = UnboundedGridGeoSampler(
-        intersection_data, size=chip_size, stride=chip_stride, units=Units.PIXELS
+        raster_data, size=chip_size, stride=chip_stride, units=Units.PIXELS
     )
+    # Skip tiles outside of the intersection, because the intersection dataset can't be queried there
+    sampler = [
+        tile for tile in sampler if intersection_data.index.count(tuple(tile)) > 0
+    ]
     dataloader = DataLoader(
         intersection_data, sampler=sampler, collate_fn=stack_samples
     )

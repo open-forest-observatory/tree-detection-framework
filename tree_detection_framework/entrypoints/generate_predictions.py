@@ -5,11 +5,11 @@ from pathlib import Path
 from typing import Optional
 
 import pyproj
-import torch
 
 from tree_detection_framework.constants import (
     BOUNDARY_TYPE,
     CHECKPOINTS_FOLDER,
+    DEFAULT_DEVICE,
     PATH_TYPE,
 )
 from tree_detection_framework.detection.detector import (
@@ -123,9 +123,7 @@ def generate_predictions(
 
         df_module = DeepForestModule(param_dict)
         # Move the module to the GPU if available
-        df_module.to(
-            torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
-        )
+        df_module.to(DEFAULT_DEVICE)
         detector = DeepForestDetector(df_module, **detector_kwargs)
 
     elif tree_detection_model == "detectree2":
